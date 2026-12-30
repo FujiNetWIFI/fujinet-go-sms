@@ -2,7 +2,7 @@
 """Render the launcher icons, the notification icon and the store icon.
 
 The mark (tools/icons/src/fujinet-go-sms-foreground.png) is the one every
-FujiNet Go app uses, byte for byte, on the desktop app's dark red.
+FujiNet Go app uses, byte for byte, on the desktop app's Master System red and label grid.
 
     python3 tools/icons/make-icons.py
 """
@@ -17,7 +17,10 @@ FOREGROUND = ROOT / "tools/icons/src/fujinet-go-sms-foreground.png"
 RES_DIR = ROOT / "app/src/main/res"
 LAUNCHER_SRC_DIR = ROOT / "ic_launcher"
 
-BACKGROUND = (0x8B, 0x00, 0x00, 0xFF)
+BACKGROUND = (0xE4, 0x00, 0x2B, 0xFF)    # as on the desktop, and the grid's numbers too
+GRID = (0xFF, 0xFF, 0xFF, 0x38)
+GRID_CELLS = 16                          # squares across the flat icon
+GRID_LINE = 0.0055                       # line width, fraction of its edge
 MASTER = 1024                            # render big, downsample with LANCZOS
 CORNER_RADIUS = 0.22                     # fraction of the edge (flat icon only)
 FOREGROUND_ZOOM = 1.18                   # Android's mask crops; compensate a little
@@ -40,16 +43,31 @@ def mark() -> Image.Image:
     return Image.open(FOREGROUND).convert("RGBA")
 
 
+def ground(w: int, h: int, edge: float) -> Image.Image:
+    """The red with the grid, lines through the middle, for an icon [edge] across."""
+    scale = 4
+    big = Image.new("RGBA", (w * scale, h * scale), BACKGROUND)
+    lines = Image.new("RGBA", big.size, (0, 0, 0, 0))
+    draw = ImageDraw.Draw(lines)
+    cell, half = edge * scale / GRID_CELLS, max(1, edge * scale * GRID_LINE) / 2
+    for k in range(-2 * GRID_CELLS, 2 * GRID_CELLS + 1):
+        x, y = w * scale / 2 + k * cell, h * scale / 2 + k * cell
+        draw.rectangle((x - half, 0, x + half - 1, h * scale), fill=GRID)
+        draw.rectangle((0, y - half, w * scale, y + half - 1), fill=GRID)
+    return Image.alpha_composite(big, lines).resize((w, h), Image.LANCZOS)
+
+
 def render_flat(size: int) -> Image.Image:
     """Rounded-square background + centred foreground, non-adaptive icon."""
     scale = 4
-    big = Image.new("RGBA", (size * scale, size * scale), (0, 0, 0, 0))
-    ImageDraw.Draw(big).rounded_rectangle(
+    shape = Image.new("L", (size * scale, size * scale), 0)
+    ImageDraw.Draw(shape).rounded_rectangle(
         (0, 0, size * scale - 1, size * scale - 1),
         radius=int(size * scale * CORNER_RADIUS),
-        fill=BACKGROUND,
+        fill=255,
     )
-    icon = big.resize((size, size), Image.LANCZOS)
+    icon = ground(size, size, size)
+    icon.putalpha(shape.resize((size, size), Image.LANCZOS))
 
     art = mark()
     art_size = int(size * FOREGROUND_ZOOM)
@@ -66,7 +84,7 @@ def render_flat(size: int) -> Image.Image:
 
 
 def render_adaptive_back(size: int) -> Image.Image:
-    return Image.new("RGBA", (size, size), BACKGROUND)
+    return ground(size, size, size * 0.72)          # the grid keeps its place behind the mark
 
 
 def render_adaptive_fore(size: int) -> Image.Image:

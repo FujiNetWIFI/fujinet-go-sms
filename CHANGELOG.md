@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.1
+
+The app's own icon and TV banner: 1.0.0 had the Astrocade app's by mistake.
+
 ## 1.0.0
 
 The first release: the desktop app's features, except its debugger, on Android

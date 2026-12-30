@@ -72,8 +72,8 @@ android {
         applicationId = "online.fujinet.go.sms"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.0.1"
         buildConfigField("String", "CORE_VERSION", "\"${coreField("desktop_version")}\"")
         buildConfigField(
             "String", "FUJINET_COMMIT",

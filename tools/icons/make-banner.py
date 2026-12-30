@@ -17,9 +17,8 @@ spec = importlib.util.spec_from_file_location("icons", ROOT / "tools/icons/make-
 icons = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(icons)
 
-BACKGROUND = icons.BACKGROUND
 TITLE = (0xF2, 0xF2, 0xF4, 255)
-SUBTITLE = (0xF0, 0xC8, 0xC0, 255)
+SUBTITLE = TITLE
 
 SIZE = (320, 180)
 SCALE = 4  # supersample for clean edges, then downsample
@@ -30,7 +29,7 @@ SUBTITLE_FONT = "/usr/share/fonts/noto/NotoSans-Regular.ttf"
 
 def main() -> int:
     w, h = SIZE[0] * SCALE, SIZE[1] * SCALE
-    canvas = Image.new("RGBA", (w, h), BACKGROUND)
+    canvas = icons.ground(w, h, h * 0.62 / icons.FOREGROUND_ZOOM)
 
     # Logo mark, left-aligned, vertically centred.
     art = icons.mark()
@@ -53,7 +52,7 @@ def main() -> int:
     subtitle_bbox = draw.textbbox((0, 0), subtitle, font=subtitle_font)
     title_h = title_bbox[3] - title_bbox[1]
     subtitle_h = subtitle_bbox[3] - subtitle_bbox[1]
-    gap = int(h * 0.03)
+    gap = int(h * 0.07)
 
     block_h = title_h + gap + subtitle_h
     title_y = (h - block_h) // 2 - title_bbox[1]
