@@ -1,0 +1,15 @@
+repository: https://github.com/FujiNetWIFI/fujinet-go-sms
+description: FujiNet Go SMS is a Sega Master System for Android phones, tablets and TVs with a FujiNet built in. Browse network hosts from the console, boot cartridges over the network, and play others online, just as with real FujiNet hardware. The Control Pad on the screen slides through all eight ways and lets one thumb hold both buttons; gamepads, TV remotes and keyboards work too, for two players. NTSC and PAL consoles, the Japanese model with FM sound, and the Mark III. No games are included, and no BIOS is needed; open your own cartridge files or boot them from a FujiNet host.
+summary: A Sega Master System with a built-in FujiNet, for phones, tablets and TVs
+tags:
+    - retrocomputing
+    - master-system
+    - emulation
+    - emulator
+    - fujinet
+    - games
+    - retrogaming
+    - gaming
+license: GPL-3.0
+metadata_sources:
+    - github

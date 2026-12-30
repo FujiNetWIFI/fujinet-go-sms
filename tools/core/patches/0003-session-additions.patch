@@ -1,0 +1,54 @@
+diff --git a/core/include/smssession.h b/core/include/smssession.h
+--- a/core/include/smssession.h
++++ b/core/include/smssession.h
+@@ -178,6 +178,19 @@ int  smssession_reset_to_config(smssession *s);
+  * worth having on a FujiNet cartridge). */
+ int  smssession_eject(smssession *s);
+ 
++/* The app's own calls; none takes the machine's lock. The running image's
++ * CRC-32, 0 for CONFIG; whether the cartridge is connected to a FujiNet; the
++ * exact frame rate, 0 while stopped; and the mailbox work done since the last
++ * call, with how much of it took the console into a later frame. */
++uint32_t smssession_cart_crc(const smssession *s);
++int      smssession_fujinet_link(const smssession *s);
++double   smssession_frame_hz(const smssession *s);
++void     smssession_cart_timing(const smssession *s, unsigned *served, unsigned *late);
++/* The in-process FujiNet ended by itself, as its web page's Restart does; and
++ * its start again, under the running console. 0, or -1. */
++int      smssession_fujinet_ended(const smssession *s);
++int      smssession_fujinet_restart(smssession *s);
++
+ /* ---- video ---------------------------------------------------------------
+  * copy_frame copies the latest frame into dst (FB_WIDTH*FB_MAX_HEIGHT uint32
+  * XRGB8888 pixels) iff its serial differs from *serial_inout, updates it,
+diff --git a/core/src/session.c b/core/src/session.c
+--- a/core/src/session.c
++++ b/core/src/session.c
+@@ -730,6 +730,27 @@ int smssession_cart_link_up(smssession *s)
+     return st.link_up ? 1 : 0;
+ }
+ 
++int smssession_fujinet_link(const smssession *s)
++{
++    return s->running && sms_cart_link();
++}
++
++uint32_t smssession_cart_crc(const smssession *s)
++{
++    return s->running ? sms_cart_crc() : 0;
++}
++
++void smssession_cart_timing(const smssession *s, unsigned *served, unsigned *late)
++{
++    (void)s;
++    sms_cart_timing(served, late);
++}
++
++double smssession_frame_hz(const smssession *s)
++{
++    return s->running ? sms_host_frame_rate() : 0.0;
++}
++
+ int smssession_cart_status(smssession *s, char *dst, int dstsz)
+ {
+     sms_cart_status_t st;

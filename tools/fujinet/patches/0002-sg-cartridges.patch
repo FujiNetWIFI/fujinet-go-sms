@@ -1,0 +1,37 @@
+Boot SG-1000 cartridges (.sg) too: the cartridge runs them, as the desktop
+app's firmware lets it.
+
+--- a/lib/media/rom/SegaMasterROM.cpp
++++ b/lib/media/rom/SegaMasterROM.cpp
+@@ -9,7 +9,8 @@
+ // since the cart pads it out; a bigger one is banked, so it must be whole pages.
+ error_is_true SegaMasterROM::attach()
+ {
+-    if (!matchExtension(_path, extensions).has_value())
++    auto extension = matchExtension(_path, extensions);
++    if (!extension.has_value())
+         RETURN_ERROR_AS_TRUE();
+ 
+     if (readSize().is_error() || _size == 0)
+@@ -19,7 +20,9 @@
+     if (romSize % SMS_PAGE == COPIER_HEADER_SIZE)
+         romSize -= COPIER_HEADER_SIZE;
+ 
+-    if (romSize == 0 || (romSize > SMS_PAGE && romSize % SMS_PAGE != 0))
++    // An SG-1000 cartridge isn't banked: 24K and 40K ones exist.
++    const size_t whole = std::string(*extension) == ".sg" ? 8_kB : SMS_PAGE;
++    if (romSize == 0 || (romSize > SMS_PAGE && romSize % whole != 0))
+         RETURN_ERROR_AS_TRUE();
+ 
+     // The cart takes a mapper= override from a .cfg beside the image, which is
+--- a/lib/media/rom/SegaMasterROM.h
++++ b/lib/media/rom/SegaMasterROM.h
+@@ -11,7 +11,7 @@
+     error_is_true attach() override;
+ 
+ public:
+-    static constexpr const char *extensions[] = {".sms"};
++    static constexpr const char *extensions[] = {".sms", ".sg"};
+ 
+     SegaMasterROM(const std::string &path, fnFile *handle, fujiHost *host)
+         : LegacyROMMedia(path, handle, host) {}

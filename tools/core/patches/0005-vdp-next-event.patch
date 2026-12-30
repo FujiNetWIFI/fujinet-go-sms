@@ -1,0 +1,111 @@
+diff --git a/core/sms/sms_internal.h b/core/sms/sms_internal.h
+--- a/core/sms/sms_internal.h
++++ b/core/sms/sms_internal.h
+@@ -206,6 +206,7 @@ typedef struct sms_vdp {
+     uint64_t line_mclk;           /* start of the line `vpos` */
+     int vpos;                     /* the line the event engine is on */
+     int ev_next;                  /* next event index on that line */
++    uint64_t due;                 /* no event and no line end before this CPU cycle; 0 unknown */
+     uint8_t ev_armed;             /* bit per sms_vdp_event_t, set by process_line */
+     int draw_param, lborder_param, rborder_param;
+     bool line_engine_on;          /* MAME's display timer first fires at (0, 14) */
+@@ -227,7 +228,12 @@ void sms_vdp_init(sms_vdp_t *v, sms_vdp_kind_t kind, bool is_pal);
+ void sms_vdp_reset(sms_vdp_t *v);   /* MAME device_reset; the beam keeps running */
+ 
+ /* Run every event whose time is visible at CPU cycle `cycle` (see vdp.c). */
+-void sms_vdp_run_until(sms_vdp_t *v, uint64_t cycle);
++void sms_vdp_catch_up(sms_vdp_t *v, uint64_t cycle);
++static inline void sms_vdp_run_until(sms_vdp_t *v, uint64_t cycle)
++{
++    if (cycle >= v->due)
++        sms_vdp_catch_up(v, cycle);
++}
+ 
+ /* Port handlers, called at the CPU cycle the access is made at (after
+  * sms_vdp_run_until for that cycle). `commit` false is a debugger peek. */
+@@ -247,7 +253,17 @@ int sms_vdp_beam_hpos(const sms_vdp_t *v, uint64_t cycle);
+ /* The /INT and /NMI lines as they will be once every event up to `cycle`
+  * has run, without running them (the CPU samples its lines ahead of the
+  * lagging event engine; see machine.c). */
+-void sms_vdp_lines_at(const sms_vdp_t *v, uint64_t cycle, bool *irq, bool *nmi);
++void sms_vdp_look_ahead(const sms_vdp_t *v, uint64_t cycle, bool *irq, bool *nmi);
++static inline void sms_vdp_lines_at(const sms_vdp_t *v, uint64_t cycle, bool *irq, bool *nmi)
++{
++    if (cycle >= v->due)
++    {
++        sms_vdp_look_ahead(v, cycle, irq, nmi);
++        return;
++    }
++    *irq = v->n_int_state == 0;
++    *nmi = v->n_nmi_state == 0;
++}
+ 
+ /* ---- audio: the PSG (every 2 ticks) and the FM (every 72) box-averaged to
+  * SMS_AUDIO_RATE stereo float ---- */
+diff --git a/core/sms/vdp.c b/core/sms/vdp.c
+--- a/core/sms/vdp.c
++++ b/core/sms/vdp.c
+@@ -1273,6 +1273,7 @@ static void update_nmi(sms_vdp_t *v)
+ static void arm(sms_vdp_t *v, sms_vdp_event_t ev)
+ {
+     v->ev_armed |= (uint8_t)(1u << ev);
++    v->due = 0;
+ }
+ 
+ /* process_line_timer, at hpos 14 of every line: the line counter, the
+@@ -1451,6 +1452,7 @@ static void next_line(sms_vdp_t *v)
+     if (v->vpos == 0)
+         v->line_engine_on = true;   /* MAME's display timer starts at (0, 14) */
+     v->ev_next = 0;
++    v->due = 0;
+     v->ev_armed = 0;
+     if (v->vpos == v->vblank_vpos)
+     {
+@@ -1460,7 +1462,7 @@ static void next_line(sms_vdp_t *v)
+     }
+ }
+ 
+-void sms_vdp_run_until(sms_vdp_t *v, uint64_t cycle)
++void sms_vdp_catch_up(sms_vdp_t *v, uint64_t cycle)
+ {
+     for (;;)
+     {
+@@ -1469,19 +1471,27 @@ void sms_vdp_run_until(sms_vdp_t *v, uint64_t cycle)
+         if (ev == SMS_EV_COUNT)
+         {
+             /* the line is done once its last pixel's time is visible */
+-            if (ev_cycle(v->line_mclk + SMS_MCLK_PER_LINE) > cycle)
++            const uint64_t end = ev_cycle(v->line_mclk + SMS_MCLK_PER_LINE);
++            if (end > cycle)
++            {
++                v->due = end;
+                 return;
++            }
+             next_line(v);
+             continue;
+         }
+-        if (ev_cycle(v->line_mclk + (uint64_t)ev_hpos[ev] * SMS_MCLK_PER_PIXEL) > cycle)
++        const uint64_t at = ev_cycle(v->line_mclk + (uint64_t)ev_hpos[ev] * SMS_MCLK_PER_PIXEL);
++        if (at > cycle)
++        {
++            v->due = at;
+             return;
++        }
+         v->ev_next = ev + 1;
+         run_event(v, ev);
+     }
+ }
+ 
+-void sms_vdp_lines_at(const sms_vdp_t *v, uint64_t cycle, bool *irq, bool *nmi)
++void sms_vdp_look_ahead(const sms_vdp_t *v, uint64_t cycle, bool *irq, bool *nmi)
+ {
+     bool int_asserted = (v->n_int_state == 0);
+     bool nmi_asserted = (v->n_nmi_state == 0);
+@@ -1538,6 +1548,7 @@ void sms_vdp_init(sms_vdp_t *v, sms_vdp_kind_t kind, bool is_pal)
+     v->line_mclk = 0;
+     v->vpos = v->vblank_vpos;
+     v->ev_next = 0;
++    v->due = 0;
+     v->ev_armed = 0;
+     v->line_engine_on = false;
+ 
